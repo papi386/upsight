@@ -1,0 +1,36 @@
+import 'package:flutter/material.dart';
+import 'dart:io';
+import '../services/visual_search_service.dart';
+
+class VisualSearchController with ChangeNotifier {
+  File? _selectedImage;
+  String? _lensUrl;
+  bool _isProcessing = false;
+
+  final VisualSearchService _service = VisualSearchService();
+
+  File? get selectedImage => _selectedImage;
+  String? get lensUrl => _lensUrl;
+
+  // ✅ Match what the screen expects
+  bool get loading => _isProcessing;
+
+  // ✅ Rename to match the screen's call
+  Future<void> search(BuildContext context, File file) async {
+    _selectedImage = file;
+    _lensUrl = null;
+    _isProcessing = true;
+    notifyListeners();
+
+    try {
+      _lensUrl = await _service.performVisualSearch(file);
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Search failed: $e')),
+      );
+    } finally {
+      _isProcessing = false;
+      notifyListeners();
+    }
+  }
+}
