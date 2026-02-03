@@ -10,8 +10,9 @@ class SignUpPage extends StatefulWidget {
 }
 
 class _SignUpPageState extends State<SignUpPage> {
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
+  final _emailController           = TextEditingController();
+  final _usernameController        = TextEditingController();   // ← NEW
+  final _passwordController        = TextEditingController();
   final _confirmPasswordController = TextEditingController();
 
   @override
@@ -33,16 +34,32 @@ class _SignUpPageState extends State<SignUpPage> {
           children: [
             Text(
               'CREATE ACCOUNT',
-              style: TextStyle(fontSize: 32, color: Colors.white, fontFamily: 'RobotoMono', fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 32,
+                color: Colors.white,
+                fontFamily: 'RobotoMono',
+                fontWeight: FontWeight.bold,
+              ),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 30),
+
+            // Email
             _buildTextField(_emailController, 'Email'),
             const SizedBox(height: 16),
+
+            // Username  ← NEW
+            _buildTextField(_usernameController, 'Username'),
+            const SizedBox(height: 16),
+
+            // Password
             _buildTextField(_passwordController, 'Password', obscure: true),
             const SizedBox(height: 16),
+
+            // Confirm Password
             _buildTextField(_confirmPasswordController, 'Confirm Password', obscure: true),
             const SizedBox(height: 24),
+
             _buildButton('SIGN UP', _handleSignUp),
           ],
         ),
@@ -50,7 +67,8 @@ class _SignUpPageState extends State<SignUpPage> {
     );
   }
 
-  Widget _buildTextField(TextEditingController controller, String label, {bool obscure = false}) {
+  Widget _buildTextField(TextEditingController controller, String label,
+      {bool obscure = false}) {
     return TextField(
       controller: controller,
       obscureText: obscure,
@@ -82,29 +100,60 @@ class _SignUpPageState extends State<SignUpPage> {
           side: const BorderSide(color: Colors.white, width: 2),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         ),
-        child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 18, fontFamily: 'RobotoMono', fontWeight: FontWeight.bold)),
+        child: Text(
+          text,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontFamily: 'RobotoMono',
+            fontWeight: FontWeight.bold,
+          ),
+        ),
       ),
     );
   }
 
   void _handleSignUp() async {
-    if (_passwordController.text != _confirmPasswordController.text) {
+    // ── Validation ──────────────────────────────────────────────
+    if (_usernameController.text.trim().isEmpty) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Passwords do not match', style: TextStyle(fontFamily: 'RobotoMono')), backgroundColor: Color(0xFFD32F2F)),
+        SnackBar(
+          content: Text('Please enter a username', style: TextStyle(fontFamily: 'RobotoMono')),
+          backgroundColor: Color(0xFFD32F2F),
+        ),
       );
       return;
     }
 
+    if (_passwordController.text != _confirmPasswordController.text) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Passwords do not match', style: TextStyle(fontFamily: 'RobotoMono')),
+          backgroundColor: Color(0xFFD32F2F),
+        ),
+      );
+      return;
+    }
+
+    // ── Call controller with username ────────────────────────────
     final success = await Provider.of<AppController>(context, listen: false)
-        .signupWithEmail(_emailController.text, _passwordController.text);
+        .signupWithEmail(
+      _emailController.text,
+      _passwordController.text,
+      _usernameController.text,   // ← NEW
+    );
 
     if (success) {
       Navigator.pushReplacementNamed(context, '/home');
     } else {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Signup failed. Try again.', style: TextStyle(fontFamily: 'RobotoMono')), backgroundColor: Color(0xFFD32F2F)),
+        SnackBar(
+          content: Text('Signup failed. Email may already be taken.', style: TextStyle(fontFamily: 'RobotoMono')),
+          backgroundColor: Color(0xFFD32F2F),
+        ),
       );
     }
   }

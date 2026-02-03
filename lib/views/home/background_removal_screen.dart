@@ -1,132 +1,3 @@
-/*
-
-import 'dart:io';
-import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:provider/provider.dart';
-import '../../controllers/background_removal_controller.dart';
-import '../../controllers/app_controller.dart'; // ← ADD THIS IMPORT
-
-class BackgroundRemovalScreen extends StatefulWidget {
-  const BackgroundRemovalScreen({super.key});
-
-  @override
-  State<BackgroundRemovalScreen> createState() =>
-      _BackgroundRemovalScreenState();
-}
-
-class _BackgroundRemovalScreenState extends State<BackgroundRemovalScreen> {
-  late BackgroundRemovalController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = BackgroundRemovalController();
-  }
-
-  Future<void> _pickImage() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery);
-
-    // ✅ Exit early if widget is no longer in the tree
-    if (!mounted) return;
-
-    if (picked != null) {
-      final appController = Provider.of<AppController>(context, listen: false);
-      final userId = appController.user?.id;
-
-      if (userId == null) {
-        if (mounted) {
-          // ✅ Safe to use context
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('You must be logged in')),
-          );
-        }
-        return;
-      }
-
-      await _controller.processImage(
-        context,
-        File(picked.path),
-        userId,
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ChangeNotifierProvider.value(
-      value: _controller,
-      child: Scaffold(
-        backgroundColor: Colors.black,
-        appBar: AppBar(
-          backgroundColor: Colors.black,
-          title: Text('BACKGROUND REMOVAL',
-              style: TextStyle(color: Colors.cyan, fontFamily: 'Retro')),
-          actions: [
-            IconButton(
-                onPressed: _pickImage,
-                icon: Icon(Icons.folder_open, color: Colors.cyan))
-          ],
-        ),
-        body: Consumer<BackgroundRemovalController>(
-          builder: (context, controller, child) {
-            if (controller.isProcessing) {
-              return Center(
-                  child: CircularProgressIndicator(color: Colors.cyan));
-            }
-            if (controller.noBg != null) {
-              return Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Expanded(
-                              child: Image.file(controller.original!,
-                                  fit: BoxFit.contain)),
-                          VerticalDivider(color: Colors.cyan),
-                          Expanded(
-                              child: Image.file(controller.noBg!,
-                                  fit: BoxFit.contain)),
-                        ],
-                      ),
-                    ),
-                    ElevatedButton(
-                      onPressed: () {},
-                      style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.cyan),
-                      child: Text('SAVE',
-                          style: TextStyle(
-                              color: Colors.black, fontFamily: 'Retro')),
-                    )
-                  ],
-                ),
-              );
-            }
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.hide_image, size: 60, color: Colors.cyan),
-                  const SizedBox(height: 16),
-                  Text('Select an image to remove background',
-                      style: TextStyle(color: Colors.white70)),
-                ],
-              ),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-*/
-
-
-/*
-new vew
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -142,91 +13,273 @@ class BackgroundRemovalScreen extends StatefulWidget {
 }
 
 class _BackgroundRemovalScreenState extends State<BackgroundRemovalScreen> {
-  late BackgroundRemovalController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = BackgroundRemovalController();
-  }
+  File? _originalImage;
+  File? _processedImage;
 
   Future<void> _pickImage() async {
     final picker = ImagePicker();
     final picked = await picker.pickImage(source: ImageSource.gallery);
-    if (!mounted) return;
 
-    if (picked != null) {
-      final appController = Provider.of<AppController>(context, listen: false);
-      final userId = appController.user?.id;
+    if (picked == null) return;
 
-      if (userId == null) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('You must be logged in'), backgroundColor: Color(0xFFD32F2F)),
-          );
-        }
-        return;
-      }
+    setState(() {
+      _originalImage = File(picked.path);
+      _processedImage = null;
+    });
+  }
 
-      await _controller.processImage(context, File(picked.path), userId);
+  Future<void> _removeBackground() async {
+    if (_originalImage == null) return;
+
+    final appController = Provider.of<AppController>(context, listen: false);
+    final bgController = Provider.of<BackgroundRemovalController>(context, listen: false);
+
+    if (appController.user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please login first')),
+      );
+      return;
+    }
+
+    final result = await bgController.removeBackground(
+      _originalImage!.path,
+      appController.user!.id,
+    );
+
+    if (result != null) {
+      setState(() {
+        _processedImage = File(result.imagePath);
+      });
+
+      // Reload stats
+      await appController.initApp();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Background removed successfully!'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } else if (bgController.errorMessage != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(bgController.errorMessage!),
+          backgroundColor: Colors.red,
+        ),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return ChangeNotifierProvider.value(
-      value: _controller,
-      child: Scaffold(
+    final bgController = Provider.of<BackgroundRemovalController>(context);
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(
         backgroundColor: Colors.black,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          title: Text('BACKGROUND REMOVAL', style: TextStyle(color: Colors.white, fontFamily: 'RobotoMono', fontWeight: FontWeight.bold)),
-          actions: [
-            IconButton(onPressed: _pickImage, icon: Icon(Icons.folder_open, color: Colors.white))
-          ],
+        title: const Text(
+          'BACKGROUND REMOVAL',
+          style: TextStyle(color: Colors.cyan, fontFamily: 'Retro'),
         ),
-        body: Consumer<BackgroundRemovalController>(
-          builder: (context, controller, child) {
-            if (controller.isProcessing) {
-              return Center(child: CircularProgressIndicator(color: Colors.white));
-            }
-            if (controller.noBg != null) {
-              return Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          Expanded(child: Image.file(controller.original!, fit: BoxFit.contain)),
-                          VerticalDivider(color: Colors.white.withOpacity(0.3)),
-                          Expanded(child: Image.file(controller.noBg!, fit: BoxFit.contain)),
-                        ],
-                      ),
-                    ),
-                    ElevatedButton(
-                      onPressed: () {},
-                      style: ElevatedButton.styleFrom(backgroundColor: Colors.white),
-                      child: Text('SAVE', style: TextStyle(color: Colors.black, fontFamily: 'RobotoMono')),
-                    )
-                  ],
-                ),
-              );
-            }
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+        actions: [
+          IconButton(
+            onPressed: _pickImage,
+            icon: const Icon(Icons.folder_open, color: Colors.cyan),
+          ),
+        ],
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            // Instructions
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.cyan.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.cyan.withOpacity(0.3)),
+              ),
+              child: const Row(
                 children: [
-                  Icon(Icons.hide_image, size: 60, color: Colors.white),
-                  const SizedBox(height: 16),
-                  Text('Select an image to remove background', style: TextStyle(color: Colors.white70, fontFamily: 'RobotoMono')),
+                  Icon(Icons.info_outline, color: Colors.cyan, size: 20),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Select an image and tap "Remove Background"',
+                      style: TextStyle(color: Colors.cyan, fontSize: 12),
+                    ),
+                  ),
                 ],
               ),
-            );
-          },
+            ),
+            const SizedBox(height: 16),
+
+            // Images display
+            Expanded(
+              child: Row(
+                children: [
+                  // Original image
+                  Expanded(
+                    child: Column(
+                      children: [
+                        const Text(
+                          'Original',
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Expanded(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: Colors.cyan.withOpacity(0.5),
+                                width: 1,
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: _originalImage != null
+                                ? ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.file(
+                                _originalImage!,
+                                fit: BoxFit.contain,
+                              ),
+                            )
+                                : Center(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.image,
+                                    size: 60,
+                                    color: Colors.cyan.withOpacity(0.3),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'No image',
+                                    style: TextStyle(
+                                      color: Colors.white.withOpacity(0.3),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+
+                  // Processed image
+                  Expanded(
+                    child: Column(
+                      children: [
+                        const Text(
+                          'Processed',
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Expanded(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                color: Colors.green.withOpacity(0.5),
+                                width: 1,
+                              ),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: _processedImage != null
+                                ? ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.file(
+                                _processedImage!,
+                                fit: BoxFit.contain,
+                              ),
+                            )
+                                : Center(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.auto_fix_high,
+                                    size: 60,
+                                    color: Colors.green.withOpacity(0.3),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Result here',
+                                    style: TextStyle(
+                                      color: Colors.white.withOpacity(0.3),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 16),
+
+            // Process button
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton(
+                onPressed: _originalImage != null && !bgController.isProcessing
+                    ? _removeBackground
+                    : null,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.cyan,
+                  foregroundColor: Colors.black,
+                  disabledBackgroundColor: Colors.grey[800],
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                child: bgController.isProcessing
+                    ? const Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.black,
+                      ),
+                    ),
+                    SizedBox(width: 12),
+                    Text('Processing...'),
+                  ],
+                )
+                    : const Text(
+                  'REMOVE BACKGROUND',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
- */

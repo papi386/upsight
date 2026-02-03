@@ -1,23 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:upsight/views/home/background_removal_screen.dart';
 import '../../controllers/app_controller.dart';
 import '../../models/processed_image.dart';
+import 'profile_header.dart';
+import 'activity_heatmap.dart';
+import 'action_stats_grid.dart';
 import 'gallery_page.dart';
 import 'recognizer_screen.dart';
 import 'enhancer_screen.dart';
-import 'background_removal_screen.dart';
 import 'visual_search_screen.dart';
-
+import 'activity_piechart.dart';
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // Full-screen background image
       body: Stack(
         children: [
-          // Background image (your GL4 archway / kids on bikes)
+          // ── Background image ──────────────────────────────────
           Container(
             decoration: BoxDecoration(
               image: DecorationImage(
@@ -27,34 +29,22 @@ class HomePage extends StatelessWidget {
             ),
           ),
 
-          // Top text: "The world is not what it seems..."
-          Positioned(
-            top: 250,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: Text(
-                'The world is not what it seems...',
-                style: TextStyle(
-                  fontFamily: 'RobotoMono', // ✅ Built-in, artistic, monospace
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                  color: Color(0xFFD32F2F), // 🔴 Deep red (like Stranger Things lightning)
-                  letterSpacing: 0.8,
-                  shadows: [
-                    Shadow(
-                      offset: Offset(0, 0),
-                      blurRadius: 6,
-                      color: Color(0xFFD32F2F).withOpacity(0.7),
-                    ),
-                  ],
-                ),
-                textAlign: TextAlign.center,
+          // ── Dark gradient overlay so text is always readable ──
+          Container(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black.withOpacity(0.75),
+                  Colors.black.withOpacity(0.55),
+                  Colors.black.withOpacity(0.80),
+                ],
               ),
             ),
           ),
 
-          // App content (AppBar + Drawer + Body)
+          // ── Main scaffold (appBar + drawer + scrollable body) ─
           Scaffold(
             backgroundColor: Colors.transparent,
             appBar: AppBar(
@@ -78,6 +68,8 @@ class HomePage extends StatelessWidget {
                 ),
               ),
             ),
+
+            // ── Drawer ──────────────────────────────────────────
             drawer: Drawer(
               backgroundColor: Colors.black.withOpacity(0.95),
               child: ListView(
@@ -86,7 +78,7 @@ class HomePage extends StatelessWidget {
                   DrawerHeader(
                     decoration: BoxDecoration(color: Colors.black.withOpacity(0.8)),
                     child: Text(
-                      'INSAT LAB', // ✅ Changed from HAWKINS
+                      'INSAT LAB',
                       style: TextStyle(
                         fontFamily: 'RobotoMono',
                         fontSize: 20,
@@ -96,96 +88,17 @@ class HomePage extends StatelessWidget {
                       ),
                     ),
                   ),
+                  _drawerTile(context, 'Extract Text', () => const RecognizerScreen()),
+                  _drawerTile(context, 'Enhance Image', () => const EnhancerScreen()),
+                  _drawerTile(context, 'Visual Search', () => const VisualSearchScreen()),
+                  //_drawerTile(context, 'Background Removal', () => const BackgroundRemovalScreen()),
+                  _drawerTile(context, 'Text Gallery', () => GalleryPage(type: TreatmentType.text, title: 'Extracted Text')),
+                  _drawerTile(context, 'Enhanced Gallery', () => GalleryPage(type: TreatmentType.enhanced, title: 'Enhanced Images')),
+                  //_drawerTile(context, 'Background Gallery', () => GalleryPage(type: TreatmentType.background, title: 'Background Removed')),
+                  _drawerTile(context, 'Full Gallery', () => GalleryPage(type: TreatmentType.original, title: 'All Images')),
                   ListTile(
-                    title: Text('Extract Text', style: TextStyle(color: Colors.white, fontFamily: 'RobotoMono')),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const RecognizerScreen()));
-                    },
-                  ),
-                  ListTile(
-                    title: Text('Enhance Image', style: TextStyle(color: Colors.white, fontFamily: 'RobotoMono')),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const EnhancerScreen()));
-                    },
-                  ),
-                  ListTile(
-                    title: Text('Remove Background', style: TextStyle(color: Colors.white, fontFamily: 'RobotoMono')),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const VisualSearchScreen()));//BackgroundRemovalScreen()));
-                    },
-                  ),
-                  ListTile(
-                    title: Text('Visual Search', style: TextStyle(color: Colors.white, fontFamily: 'RobotoMono')),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(context, MaterialPageRoute(builder: (_) => const VisualSearchScreen()));
-                    },
-                  ),
-                  ListTile(
-                    title: Text('Text Gallery', style: TextStyle(color: Colors.white, fontFamily: 'RobotoMono')),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => GalleryPage(
-                            type: TreatmentType.text,
-                            title: 'Extracted Text',
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  ListTile(
-                    title: Text('Enhanced Gallery', style: TextStyle(color: Colors.white, fontFamily: 'RobotoMono')),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => GalleryPage(
-                            type: TreatmentType.enhanced,
-                            title: 'Enhanced Images',
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  ListTile(
-                    title: Text('Background Gallery', style: TextStyle(color: Colors.white, fontFamily: 'RobotoMono')),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => GalleryPage(
-                            type: TreatmentType.background,
-                            title: 'Background Removed',
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  ListTile(
-                    title: Text('Full Gallery', style: TextStyle(color: Colors.white, fontFamily: 'RobotoMono')),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => GalleryPage(
-                            type: TreatmentType.original,
-                            title: 'All Images',
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  ListTile(
-                    title: Text('Logout', style: TextStyle(color: Colors.redAccent, fontFamily: 'RobotoMono', fontWeight: FontWeight.bold)),
+                    title: Text('Logout',
+                        style: TextStyle(color: Colors.redAccent, fontFamily: 'RobotoMono', fontWeight: FontWeight.bold)),
                     onTap: () {
                       Navigator.pop(context);
                       Provider.of<AppController>(context, listen: false).logout();
@@ -195,27 +108,53 @@ class HomePage extends StatelessWidget {
                 ],
               ),
             ),
-            body: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.camera_alt, size: 80, color: Colors.white70),
-                  const SizedBox(height: 20),
-                  Text(
-                    'Welcome to Upsight',
-                    style: TextStyle(
-                      fontFamily: 'RobotoMono',
-                      color: Colors.white70,
-                      fontSize: 16,
-                    ),
-                    textAlign: TextAlign.center,
+
+            // ── Body: profile + heatmap + stats cards ───────────
+            body: Consumer<AppController>(
+              builder: (context, ctrl, _) {
+                return SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 8),
+
+                      // 1. Avatar + username + streak
+                      const ProfileHeader(),
+
+                      const SizedBox(height: 16),
+                      const Divider(color: Colors.white12, indent: 24, endIndent: 24),
+                      const SizedBox(height: 4),
+
+                      // 2. GitHub-style activity heatmap
+                      ActivityPieChart(stats: ctrl.stats),
+                      const SizedBox(height: 16),
+                      const Divider(color: Colors.white12, indent: 24, endIndent: 24),
+                      const SizedBox(height: 12),
+
+                      // 3. Action-count cards
+                      ActionStatsGrid(stats: ctrl.stats),
+
+                      const SizedBox(height: 32),
+                    ],
                   ),
-                ],
-              ),
+                );
+              },
             ),
           ),
         ],
       ),
     );
   }
+}
+
+// ─── helper: generic drawer tile ──────────────────────────────────────────
+Widget _drawerTile(BuildContext context, String title, Widget Function() page) {
+  return ListTile(
+    title: Text(title, style: TextStyle(color: Colors.white, fontFamily: 'RobotoMono')),
+    onTap: () {
+      Navigator.pop(context);
+      Navigator.push(context, MaterialPageRoute(builder: (_) => page()));
+    },
+  );
 }

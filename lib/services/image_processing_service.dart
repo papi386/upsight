@@ -6,16 +6,15 @@ class ImageProcessingService {
     final textRecognizer = TextRecognizer(script: TextRecognitionScript.latin);
     final inputImage = InputImage.fromFilePath(imagePath);
 
-    // ✅ CORRECT METHOD NAME FOR v0.11.0
     final result = await textRecognizer.processImage(inputImage);
-
     textRecognizer.close();
+
     return ProcessedImage(
-      id: 0,
+      id: null, // let AUTOINCREMENT handle it
       imagePath: imagePath,
       extractedText: result.text,
-      type: TreatmentType.text,
-      processedAt: DateTime.now(),
+      type: TreatmentType.text.index, // 0
+      processedAt: DateTime.now().millisecondsSinceEpoch, // int, not DateTime
     );
   }
 }

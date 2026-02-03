@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:upsight/views/home/intro_screen.dart';
 import 'controllers/app_controller.dart';
 import 'views/auth/login_page.dart';
+import 'views/auth/sign_up_page.dart';
 import 'views/home/home_page.dart';
 
 void main() {
@@ -26,6 +27,7 @@ class MyApp extends StatelessWidget {
         home: const AuthWrapper(),
         routes: {
           '/login': (context) => const LoginPage(),
+          '/signup': (context) => const SignUpPage(), // ← was missing
           '/home': (context) => const HomePage(),
         },
       ),

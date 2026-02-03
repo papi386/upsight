@@ -1,53 +1,59 @@
-/*
-
 import 'package:flutter/material.dart';
-import 'dart:io';
 import '../services/background_removal_service.dart';
-import '../models/processed_image.dart';
 import '../services/database_service.dart';
+import '../models/processed_image.dart';
 
 class BackgroundRemovalController with ChangeNotifier {
-  File? _original;
-  File? _noBg;
-  bool _isProcessing = false;
-  String? _error;
-
   final BackgroundRemovalService _service = BackgroundRemovalService();
+  final DatabaseService _db = DatabaseService();
 
-  File? get original => _original;
-  File? get noBg => _noBg;
+  bool _isProcessing = false;
+  String? _errorMessage;
+
   bool get isProcessing => _isProcessing;
-  String? get error => _error;
+  String? get errorMessage => _errorMessage;
 
-  // ✅ Add BuildContext as first parameter
-  Future<void> processImage(
-      BuildContext context, File file, String userId) async {
-    _original = file;
-    _noBg = null;
-    _error = null;
+  Future<ProcessedImage?> removeBackground(String imagePath, String userId) async {
     _isProcessing = true;
+    _errorMessage = null;
     notifyListeners();
 
     try {
-      _noBg = await _service.removeBackground(file);
-      final processed = ProcessedImage(
-        //id: 0,
-        imagePath: _noBg!.path,
-        type: TreatmentType.background,
-        processedAt: DateTime.now(),
+      // Remove background using the API
+      final processedPath = await _service.removeBackground(imagePath);
+
+      // Create ProcessedImage object
+      final processedImage = ProcessedImage(
+        imagePath: processedPath,
+        type: 2,
+        processedAt: DateTime.now().millisecondsSinceEpoch,
       );
-      final db = DatabaseService();
-      await db.insertImage(userId, processed);
-    } catch (e) {
-      _error = e.toString();
-      // ✅ Now 'context' is defined — no ! needed
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Background removal failed: $_error')),
-      );
-    } finally {
+
+      // Save to database
+      final id = await _db.insertImage(userId, processedImage);
+
+      // Log the action
+      await _db.logAction(userId, 'background_removal');
+
       _isProcessing = false;
       notifyListeners();
+
+      return ProcessedImage(
+        id: id,
+        imagePath: processedPath,
+        type: 2,
+        processedAt: DateTime.now().millisecondsSinceEpoch,
+      );
+    } catch (e) {
+      _errorMessage = e.toString();
+      _isProcessing = false;
+      notifyListeners();
+      return null;
     }
   }
+
+  void clearError() {
+    _errorMessage = null;
+    notifyListeners();
+  }
 }
-*/

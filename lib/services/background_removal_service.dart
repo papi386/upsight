@@ -1,153 +1,141 @@
-/*
-
 import 'dart:io';
-//import 'dart:typed_data';
-import 'package:tflite_flutter/tflite_flutter.dart';
-import 'package:image/image.dart' as img;
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:path/path.dart' as path;
 
 class BackgroundRemovalService {
-  Interpreter? _interpreter;
+  // Using Remove.bg API (Free tier: 50 images/month)
+  // Get your free API key from: https://www.remove.bg/api
+  static const String _apiKey = 'N3ysSpW1G2VPCiDVDj6u6enh';
+  static const String _apiUrl = 'https://api.remove.bg/v1.0/removebg';
 
-  Future<void> loadModel() async {
+  /// Remove background from image using Remove.bg API
+  Future<String> removeBackground(String imagePath) async {
     try {
-      // Download model from:
-      // https://tfhub.dev/sayakpaul/lite-model/deeplabv3-mobilenetv2/1/default/1
-      _interpreter =
-          await Interpreter.fromAsset('assets/models/deeplabv3.tflite');
-      print('✅ TFLite model loaded');
+      final imageFile = File(imagePath);
+      if (!await imageFile.exists()) {
+        throw Exception('Image file not found');
+      }
+
+      // Read image as bytes
+      final imageBytes = await imageFile.readAsBytes();
+      final base64Image = base64Encode(imageBytes);
+
+      // Make API request
+      final response = await http.post(
+        Uri.parse(_apiUrl),
+        headers: {
+          'X-Api-Key': _apiKey,
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({
+          'image_file_b64': base64Image,
+          'size': 'auto',
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        // Save the result
+        final outputDir = await getApplicationDocumentsDirectory();
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        final outputPath = path.join(
+          outputDir.path,
+          'background_removed_$timestamp.png',
+        );
+
+        final outputFile = File(outputPath);
+        await outputFile.writeAsBytes(response.bodyBytes);
+
+        return outputPath;
+      } else {
+        final error = jsonDecode(response.body);
+        throw Exception('API Error: ${error['errors']?[0]?['title'] ?? 'Unknown error'}');
+      }
     } catch (e) {
-      print('❌ Error loading model: $e');
-      rethrow;
+      throw Exception('Failed to remove background: $e');
     }
   }
 
-  Future<File> removeBackground(File imageFile) async {
-    if (_interpreter == null) await loadModel();
+  /// Alternative: Using PhotoRoom API (Free tier available)
+  /// Get API key from: https://www.photoroom.com/api
+  Future<String> removeBackgroundPhotoRoom(String imagePath) async {
+    const String photoRoomApiKey = 'YOUR_PHOTOROOM_API_KEY_HERE';
+    const String photoRoomUrl = 'https://sdk.photoroom.com/v1/segment';
 
-    print('🎭 Starting TFLite background removal...');
-
-    final bytes = await imageFile.readAsBytes();
-    final image = img.decodeImage(bytes)!;
-
-    // Resize to model input size (257x257 for DeepLabV3)
-    final resized = img.copyResize(image, width: 257, height: 257);
-
-    // Convert to input tensor
-    final input = _imageToByteListFloat32(resized);
-
-    // Prepare output tensor (257x257x21 for DeepLabV3)
-    final output = List.generate(
-      1,
-      (_) => List.generate(
-        257,
-        (_) => List.generate(
-          257,
-          (_) => List.filled(21, 0.0),
-        ),
-      ),
-    );
-
-    // Run inference
-    _interpreter!.run(input, output);
-
-    // Process output to create mask
-    final mask = _createMaskFromOutput(output[0]);
-
-    // Apply mask to original image
-    final result = _applyMask(image, mask);
-
-    // Save
-    final dir = await getApplicationDocumentsDirectory();
-    final outputPath =
-        '${dir.path}/nobg_tflite_${DateTime.now().millisecondsSinceEpoch}.png';
-    final outputFile = File(outputPath);
-    await outputFile.writeAsBytes(img.encodePng(result));
-
-    print('🎭 TFLite background removal complete');
-
-    return outputFile;
-  }
-
-  // ✅ Fixed: Return proper nested List structure
-  List<List<List<List<double>>>> _imageToByteListFloat32(img.Image image) {
-    final inputSize = 257;
-
-    // Create 4D array: [1, 257, 257, 3]
-    final input = List.generate(
-      1,
-      (_) => List.generate(
-        inputSize,
-        (y) => List.generate(
-          inputSize,
-          (x) {
-            final pixel = image.getPixel(x, y);
-            // Normalize to [-1, 1]
-            return [
-              (pixel.r / 127.5) - 1.0,
-              (pixel.g / 127.5) - 1.0,
-              (pixel.b / 127.5) - 1.0,
-            ];
-          },
-        ),
-      ),
-    );
-
-    return input;
-  }
-
-  List<List<bool>> _createMaskFromOutput(List output) {
-    final mask = List.generate(257, (_) => List.filled(257, false));
-
-    for (int y = 0; y < 257; y++) {
-      for (int x = 0; x < 257; x++) {
-        // Get class with highest probability
-        final classes = output[y][x] as List;
-        int maxClass = 0;
-        double maxProb = classes[0];
-
-        for (int c = 1; c < classes.length; c++) {
-          if (classes[c] > maxProb) {
-            maxProb = classes[c];
-            maxClass = c;
-          }
-        }
-
-        // Class 15 is "person" in PASCAL VOC dataset
-        // Adjust based on your model
-        mask[y][x] = maxClass == 15;
+    try {
+      final imageFile = File(imagePath);
+      if (!await imageFile.exists()) {
+        throw Exception('Image file not found');
       }
-    }
 
-    return mask;
-  }
+      var request = http.MultipartRequest('POST', Uri.parse(photoRoomUrl));
+      request.headers['x-api-key'] = photoRoomApiKey;
+      request.files.add(await http.MultipartFile.fromPath('image_file', imagePath));
 
-  img.Image _applyMask(img.Image original, List<List<bool>> mask) {
-    final output = img.Image(width: original.width, height: original.height);
+      final streamedResponse = await request.send();
+      final response = await http.Response.fromStream(streamedResponse);
 
-    for (int y = 0; y < original.height; y++) {
-      for (int x = 0; x < original.width; x++) {
-        // Scale mask coordinates to match original image
-        final maskY = (y * 257 / original.height).floor().clamp(0, 256);
-        final maskX = (x * 257 / original.width).floor().clamp(0, 256);
+      if (response.statusCode == 200) {
+        final outputDir = await getApplicationDocumentsDirectory();
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        final outputPath = path.join(
+          outputDir.path,
+          'background_removed_$timestamp.png',
+        );
 
-        final pixel = original.getPixel(x, y);
+        final outputFile = File(outputPath);
+        await outputFile.writeAsBytes(response.bodyBytes);
 
-        if (mask[maskY][maskX]) {
-          // Keep foreground
-          output.setPixel(x, y, pixel);
-        } else {
-          // Make background transparent
-          output.setPixelRgba(x, y, 0, 0, 0, 0);
-        }
+        return outputPath;
+      } else {
+        throw Exception('PhotoRoom API Error: ${response.statusCode}');
       }
+    } catch (e) {
+      throw Exception('Failed to remove background: $e');
     }
-
-    return output;
   }
 
-  void dispose() {
-    _interpreter?.close();
+  /// Free alternative using rembg library (no API key needed, but requires server)
+  /// This would need a backend server running the rembg Python library
+  Future<String> removeBackgroundLocal(String imagePath) async {
+    // If you want to set up your own server:
+    // 1. Install Python and pip
+    // 2. Run: pip install rembg
+    // 3. Create a simple Flask server that accepts images and returns processed images
+    // 4. Deploy to a free service like Render.com or Railway.app
+
+    const String localServerUrl = 'YOUR_BACKEND_SERVER_URL/remove-bg';
+
+    try {
+      final imageFile = File(imagePath);
+      if (!await imageFile.exists()) {
+        throw Exception('Image file not found');
+      }
+
+      var request = http.MultipartRequest('POST', Uri.parse(localServerUrl));
+      request.files.add(await http.MultipartFile.fromPath('image', imagePath));
+
+      final streamedResponse = await request.send();
+      final response = await http.Response.fromStream(streamedResponse);
+
+      if (response.statusCode == 200) {
+        final outputDir = await getApplicationDocumentsDirectory();
+        final timestamp = DateTime.now().millisecondsSinceEpoch;
+        final outputPath = path.join(
+          outputDir.path,
+          'background_removed_$timestamp.png',
+        );
+
+        final outputFile = File(outputPath);
+        await outputFile.writeAsBytes(response.bodyBytes);
+
+        return outputPath;
+      } else {
+        throw Exception('Server Error: ${response.statusCode}');
+      }
+    } catch (e) {
+      throw Exception('Failed to remove background: $e');
+    }
   }
 }
-*/

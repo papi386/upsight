@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'dart:io';
+import 'package:provider/provider.dart';
 import '../services/image_enhancement_service.dart';
 import '../services/database_service.dart';
 import '../models/processed_image.dart';
+import 'app_controller.dart';
 
 class ImageEnhancementController with ChangeNotifier {
   File? _original;
@@ -40,24 +42,28 @@ class ImageEnhancementController with ChangeNotifier {
 
       print('✅ Enhancement completed ($mode mode)');
 
-      // Save to database
       if (_enhanced != null) {
         final processed = ProcessedImage(
-          id: null, // ✅ CHANGED: Set to null for auto-increment
+          id: null,
           imagePath: _enhanced!.path,
-          type: TreatmentType.enhanced,
-          processedAt: DateTime.now(),
+          type: TreatmentType.enhanced.index,
+          processedAt: DateTime.now().millisecondsSinceEpoch,
         );
 
         await _db.insertImage(userId, processed);
         print('✅ Saved to database');
+
+        // ← log the action so stats update
+        if (context.mounted) {
+          await Provider.of<AppController>(context, listen: false)
+              .logAction('enhancement');
+        }
       }
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content:
-                Text('Image enhanced and saved! (${mode.toUpperCase()} mode)'),
+            content: Text('Image enhanced and saved! (${mode.toUpperCase()} mode)'),
             backgroundColor: Colors.green,
             duration: const Duration(seconds: 2),
           ),

@@ -1,44 +1,53 @@
-import 'package:shared_preferences/shared_preferences.dart';
 import '../models/user.dart';
+import 'database_service.dart';
 
 class AuthService {
-  Future<void> saveUser(User user) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('user_id', user.id);
-    await prefs.setString('user_email', user.email ?? '');
-    await prefs.setString('face_signature', user.faceSignature ?? '');
-  }
+  final DatabaseService _db = DatabaseService();
 
-  Future<User?> getCurrentUser() async {
-    final prefs = await SharedPreferences.getInstance();
-    final id = prefs.getString('user_id');
-    if (id == null) return null;
-    final email = prefs.getString('user_email');
-    final sig = prefs.getString('face_signature');
-    return User(
-        id: id, email: email, faceSignature: sig, createdAt: DateTime.now());
-  }
+  /// Sign up — now requires a username.
+  Future<bool> signupWithEmail(String email, String password, String username) async {
+    if (email.isEmpty || password.length < 6 || username.trim().isEmpty) return false;
+    if (await _db.emailExists(email)) return false;
 
-  Future<bool> signupWithEmail(String email, String password) async {
-    if (email.isEmpty || password.length < 6) return false;
     final userId = 'user_${DateTime.now().millisecondsSinceEpoch}';
-    final user = User(id: userId, email: email, createdAt: DateTime.now());
-    await saveUser(user);
+    final user = User(
+      id:        userId,
+      email:     email,
+      username:  username.trim(),
+      createdAt: DateTime.now(),
+    );
+
+    final inserted = await _db.insertUser(user, password);
+    if (!inserted) return false;
+
+    await _db.saveSession(userId);
     return true;
   }
 
+  /// Log in with email + password.
   Future<bool> loginWithEmail(String email, String password) async {
     if (email.isEmpty || password.isEmpty) return false;
-    final userId = 'user_${DateTime.now().millisecondsSinceEpoch}';
-    final user = User(id: userId, email: email, createdAt: DateTime.now());
-    await saveUser(user);
+
+    final user = await _db.authenticateUser(email, password);
+    if (user == null) return false;
+
+    await _db.saveSession(user.id);
     return true;
   }
 
+  /// Returns whoever is logged in right now.
+  Future<User?> getCurrentUser() async {
+    return await _db.getSessionUser();
+  }
+
+  /// Persists a User directly (used by face-auth signup).
+  Future<void> saveUser(User user) async {
+    await _db.insertUser(user, '');
+    await _db.saveSession(user.id);
+  }
+
+  /// Clears the session. User data stays.
   Future<void> logout() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('user_id');
-    await prefs.remove('user_email');
-    await prefs.remove('face_signature');
+    await _db.clearSession();
   }
 }
