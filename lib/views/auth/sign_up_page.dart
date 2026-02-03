@@ -10,10 +10,20 @@ class SignUpPage extends StatefulWidget {
 }
 
 class _SignUpPageState extends State<SignUpPage> {
+  final _formKey                   = GlobalKey<FormState>();
   final _emailController           = TextEditingController();
-  final _usernameController        = TextEditingController();   // ← NEW
+  final _usernameController        = TextEditingController();
   final _passwordController        = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _usernameController.dispose();
+    _passwordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,53 +39,113 @@ class _SignUpPageState extends State<SignUpPage> {
       ),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              'CREATE ACCOUNT',
-              style: TextStyle(
-                fontSize: 32,
-                color: Colors.white,
-                fontFamily: 'RobotoMono',
-                fontWeight: FontWeight.bold,
+        child: Form(
+          key: _formKey,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Text(
+                'CREATE ACCOUNT',
+                style: TextStyle(
+                  fontSize: 32,
+                  color: Colors.white,
+                  fontFamily: 'RobotoMono',
+                  fontWeight: FontWeight.bold,
+                ),
+                textAlign: TextAlign.center,
               ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 30),
+              const SizedBox(height: 30),
 
-            // Email
-            _buildTextField(_emailController, 'Email'),
-            const SizedBox(height: 16),
+              // Email
+              _buildTextField(
+                controller: _emailController,
+                label: 'Email',
+                keyboardType: TextInputType.emailAddress,
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Please enter your email';
+                  }
+                  if (!value.trim().contains('@') || !value.trim().contains('.')) {
+                    return 'Enter a valid email';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
 
-            // Username  ← NEW
-            _buildTextField(_usernameController, 'Username'),
-            const SizedBox(height: 16),
+              // Username
+              _buildTextField(
+                controller: _usernameController,
+                label: 'Username',
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return 'Please enter a username';
+                  }
+                  if (value.trim().length < 3) {
+                    return 'Username must be at least 3 characters';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
 
-            // Password
-            _buildTextField(_passwordController, 'Password', obscure: true),
-            const SizedBox(height: 16),
+              // Password
+              _buildTextField(
+                controller: _passwordController,
+                label: 'Password',
+                obscure: true,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Please enter a password';
+                  }
+                  if (value.length < 6) {
+                    return 'Password must be at least 6 characters';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 16),
 
-            // Confirm Password
-            _buildTextField(_confirmPasswordController, 'Confirm Password', obscure: true),
-            const SizedBox(height: 24),
+              // Confirm Password
+              _buildTextField(
+                controller: _confirmPasswordController,
+                label: 'Confirm Password',
+                obscure: true,
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Please confirm your password';
+                  }
+                  if (value != _passwordController.text) {
+                    return 'Passwords do not match';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 24),
 
-            _buildButton('SIGN UP', _handleSignUp),
-          ],
+              _buildButton('SIGN UP', _handleSignUp),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildTextField(TextEditingController controller, String label,
-      {bool obscure = false}) {
-    return TextField(
+  Widget _buildTextField({
+    required TextEditingController controller,
+    required String label,
+    bool obscure = false,
+    TextInputType? keyboardType,
+    String? Function(String?)? validator,
+  }) {
+    return TextFormField(
       controller: controller,
       obscureText: obscure,
+      keyboardType: keyboardType,
       style: const TextStyle(color: Colors.white, fontFamily: 'RobotoMono'),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(color: Colors.white, fontFamily: 'RobotoMono'),
+        labelStyle: const TextStyle(color: Colors.white70, fontFamily: 'RobotoMono'),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
           borderSide: const BorderSide(color: Colors.white, width: 1),
@@ -84,7 +154,17 @@ class _SignUpPageState extends State<SignUpPage> {
           borderRadius: BorderRadius.circular(8),
           borderSide: const BorderSide(color: Colors.white, width: 2),
         ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: Colors.redAccent, width: 1.5),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: const BorderSide(color: Colors.redAccent, width: 2),
+        ),
+        errorStyle: const TextStyle(color: Colors.redAccent, fontFamily: 'RobotoMono', fontSize: 12),
       ),
+      validator: validator,
     );
   }
 
@@ -114,35 +194,13 @@ class _SignUpPageState extends State<SignUpPage> {
   }
 
   void _handleSignUp() async {
-    // ── Validation ──────────────────────────────────────────────
-    if (_usernameController.text.trim().isEmpty) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Please enter a username', style: TextStyle(fontFamily: 'RobotoMono')),
-          backgroundColor: Color(0xFFD32F2F),
-        ),
-      );
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
 
-    if (_passwordController.text != _confirmPasswordController.text) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Passwords do not match', style: TextStyle(fontFamily: 'RobotoMono')),
-          backgroundColor: Color(0xFFD32F2F),
-        ),
-      );
-      return;
-    }
-
-    // ── Call controller with username ────────────────────────────
     final success = await Provider.of<AppController>(context, listen: false)
         .signupWithEmail(
-      _emailController.text,
+      _emailController.text.trim(),
       _passwordController.text,
-      _usernameController.text,   // ← NEW
+      _usernameController.text.trim(),
     );
 
     if (success) {
@@ -151,7 +209,8 @@ class _SignUpPageState extends State<SignUpPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Signup failed. Email may already be taken.', style: TextStyle(fontFamily: 'RobotoMono')),
+          content: const Text('Signup failed. Email may already be taken.',
+              style: TextStyle(fontFamily: 'RobotoMono')),
           backgroundColor: Color(0xFFD32F2F),
         ),
       );
